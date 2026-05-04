@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alex Chen — AI Generalist Quest Log</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --matcha: #4a7c59;
+      --matcha-light: #6aaa7d;
+      --matcha-dark: #2d5a3d;
+      --matcha-muted: #c8dbc0;
+      --burgundy: #6b2737;
+      --burgundy-light: #9b3a4e;
+      --burgundy-dark: #4a1825;
+      --mauve: #b08090;
+      --mauve-light: #d4aabb;
+      --mauve-dark: #7a5060;
+      --bg: #0e1a12;
+      --bg2: #141f17;
+      --bg3: #1a2a1e;
+      --card: rgba(26,42,30,0.9);
+      --border: rgba(74,124,89,0.3);
+      --text: #e8f0ea;
+      --text-muted: #8aaa90;
+      --pixel: 'Press Start 2P', monospace;
+      --body: 'Space Grotesk', sans-serif;
+      --mono: 'Space Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--body);
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 20% 20%, rgba(74,124,89,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(107,39,55,0.10) 0%, transparent 60%),
+        repeating-linear-gradient(0deg, transparent, transparent 31px, rgba(74,124,89,0.04) 32px),
+        repeating-linear-gradient(90deg, transparent, transparent 31px, rgba(74,124,89,0.04) 32px);
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.08) 2px,
+        rgba(0,0,0,0.08) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    @keyframes fadeIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.6; } }
+    @keyframes xpFill { from { width: 0%; } to { width: var(--xp-target); } }
+    @keyframes float { 0%,100% { transform: translateY(0px); } 50% { transform: translateY(-6px); } }
+    @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
+    @keyframes glitch {
+      0% { clip-path: inset(0 0 100% 0); }
+      20% { clip-path: inset(40% 0 50% 0); transform: translate(-2px, 0); }
+      40% { clip-path: inset(20% 0 70% 0); transform: translate(2px, 0); }
+      60% { clip-path: inset(70% 0 10% 0); transform: translate(-1px, 0); }
+      80% { clip-path: inset(0 0 80% 0); transform: translate(1px, 0); }
+      100% { clip-path: inset(0 0 0 0); transform: translate(0, 0); }
+    }
+    @keyframes shimmer {
+      0% { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+    @keyframes mapPulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(74,124,89,0.4); }
+      50% { box-shadow: 0 0 0 8px rgba(74,124,89,0); }
+    }
+    @keyframes starTwinkle {
+      0%,100% { opacity:0.3; transform:scale(1); }
+      50% { opacity:1; transform:scale(1.3); }
+    }
+
+    .screen { animation: fadeIn 0.4s ease both; }
+
+    @media (max-width: 768px) {
+      .quest-grid { grid-template-columns: 1fr !important; }
+      .stats-grid { grid-template-columns: 1fr !important; }
+      .tools-grid { grid-template-columns: repeat(2, 1fr) !important; }
+      .hero-card-inner { flex-direction: column !important; align-items: center !important; text-align: center !important; }
+      .summary-grid { grid-template-columns: 1fr !important; }
+      .detail-grid { grid-template-columns: 1fr !important; }
+      .badges-bar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+
+const { useState, useEffect, useRef, useCallback } = React;
+
+const PLAYER = {
+  name: "Alex Chen",
+  title: "AI Generalist & Automation Architect",
+  level: 27,
+  class: "Prompt Wizard",
+  xp: 8400,
+  xpNext: 10000,
+  avatar: "\u{1F9D9}‍♂️",
+  location: "San Francisco, CA",
+  bio: "Bridging the gap between raw AI power and real-world impact. I design intelligent systems, automate complex workflows, and build AI-native products — from solo hacks to enterprise-scale deployments.",
+  stats: [
+    { label: "Prompt Eng.", value: 94, icon: "✦" },
+    { label: "Automation", value: 88, icon: "⚙" },
+    { label: "Agent Design", value: 82, icon: "🤖" },
+    { label: "n8n Mastery", value: 91, icon: "🔗" },
+    { label: "Claude Code", value: 85, icon: "⌨" },
+    { label: "Data Wrangling", value: 76, icon: "📊" }
+  ],
+  badges: ["🏆 OSS Contributor", "⚡ 100-day Streak", "🎯 10K Stars on Github", "🌐 API Whisperer", "🧠 LLM Fine-tuner"]
+};
+
+const QUESTS = [
+  {
+    id: 1, title: "AutoIntel Pipeline", subtitle: "n8n × Claude × Notion",
+    difficulty: "LEGENDARY", diffColor: "#c97a00", xp: 2400, status: "COMPLETED", icon: "⚡",
+    tags: ["n8n", "Claude API", "Notion", "Webhooks"],
+    description: "Built a fully automated competitive intelligence pipeline. n8n orchestrates daily web scraping, Claude summarizes and extracts insights, and results are automatically structured into Notion databases — replacing 4 hours of manual research per day.",
+    outcomes: ["↓ 4h/day manual research", "↑ 97% data accuracy", "3 teams using it daily"],
+    year: 2024
+  },
+  {
+    id: 2, title: "CodeReview Ghost", subtitle: "Claude Code × GitHub Actions",
+    difficulty: "EPIC", diffColor: "#9b3a4e", xp: 1800, status: "COMPLETED", icon: "👻",
+    tags: ["Claude Code", "GitHub Actions", "TypeScript", "REST API"],
+    description: "AI-powered code reviewer that runs on every PR. Uses Claude Code to analyze diffs, flag security vulnerabilities, suggest performance improvements, and enforce style guidelines — all in under 60 seconds.",
+    outcomes: ["60s avg review time", "↓ 40% bug escape rate", "Open-sourced: 620 stars"],
+    year: 2024
+  },
+  {
+    id: 3, title: "VoiceOps Commander", subtitle: "ElevenLabs × n8n × Slack",
+    difficulty: "RARE", diffColor: "#4a7c59", xp: 1200, status: "COMPLETED", icon: "🎙",
+    tags: ["ElevenLabs", "n8n", "Slack", "OpenAI Whisper"],
+    description: "Voice-to-action system for ops teams. Speak a command into Slack via voice note → Whisper transcribes → Claude interprets intent → n8n executes the workflow. 47 business actions wired up.",
+    outcomes: ["47 voice commands", "↑ 3x ops velocity", "Used by 120 team members"],
+    year: 2023
+  },
+  {
+    id: 4, title: "LegalEagle RAG", subtitle: "Pinecone × Claude × Next.js",
+    difficulty: "EPIC", diffColor: "#9b3a4e", xp: 1900, status: "COMPLETED", icon: "⚖",
+    tags: ["RAG", "Pinecone", "Claude API", "Next.js", "LangChain"],
+    description: "RAG system for a boutique law firm. Ingests 10,000+ legal documents, enables natural language querying, and surfaces relevant clauses + precedents. Lawyers now spend 80% less time on document review.",
+    outcomes: ["10K+ docs indexed", "↓ 80% doc review time", "NPS: 94"],
+    year: 2023
+  },
+  {
+    id: 5, title: "DropShip Sentinel", subtitle: "n8n × Airtable × Claude",
+    difficulty: "RARE", diffColor: "#4a7c59", xp: 900, status: "COMPLETED", icon: "🛡",
+    tags: ["n8n", "Airtable", "Claude", "Shopify API"],
+    description: "Automated e-commerce monitor for a dropshipping business. Tracks supplier stock levels, competitor pricing, and order anomalies. Claude writes customer emails, n8n routes alerts — zero human touch for 80% of support tickets.",
+    outcomes: ["↓ 80% support tickets", "24/7 monitoring", "$220K ARR protected"],
+    year: 2023
+  },
+  {
+    id: 6, title: "BrainMap Generator", subtitle: "Claude × Mermaid × Obsidian",
+    difficulty: "UNCOMMON", diffColor: "#6aaa7d", xp: 600, status: "COMPLETED", icon: "🧠",
+    tags: ["Claude API", "Mermaid.js", "Obsidian", "Python"],
+    description: "Tool that converts meeting transcripts into beautiful Mermaid mind maps inside Obsidian. Paste a transcript, get an interactive knowledge graph linking all concepts, decisions, and action items.",
+    outcomes: ["Used in 3 teams", "1,200+ maps generated", "Open source"],
+    year: 2022
+  },
+  {
+    id: 7, title: "AI Stylist Agent", subtitle: "Multi-agent × Claude × Replicate",
+    difficulty: "LEGENDARY", diffColor: "#c97a00", xp: 2800, status: "IN PROGRESS", icon: "✨",
+    tags: ["Multi-agent", "Claude", "Replicate", "React"],
+    description: "Multi-agent fashion advisor: one agent browses user’s wardrobe photos, another searches trend databases, a third generates outfit suggestions with AI visuals via Replicate. 80% MVP complete.",
+    outcomes: ["Beta: 340 waitlist", "Phase 1 shipping Q3 2025"],
+    year: 2025
+  }
+];
+
+const CAREER = [
+  { year: "2019", role: "Junior Data Analyst", org: "TechCorp Analytics", type: "FIRST STEPS", typeColor: "#6aaa7d", icon: "📊", desc: "Wrangled spreadsheets, wrote SQL queries, built dashboards. First exposure to Python automation — changed everything.", skills: ["Python", "SQL", "Tableau", "Excel-fu"] },
+  { year: "2020", role: "Operations Analyst", org: "ScaleUp SaaS", type: "LEVELING UP", typeColor: "#4a7c59", icon: "⚙", desc: "Automated 60% of my own job using Zapier + Python scripts. Led to a conversation with the CTO that changed my career path entirely.", skills: ["Zapier", "Python", "Airtable", "Process Design"] },
+  { year: "2021", role: "Automation Engineer", org: "NoCode Labs (Startup)", type: "NEW CLASS UNLOCKED", typeColor: "#b08090", icon: "🔗", desc: "First dedicated automation role. Discovered n8n, fell in love with its power. Built 40+ workflows for SMB clients. First paid AI project using GPT-3.", skills: ["n8n", "GPT-3", "Make.com", "REST APIs"] },
+  { year: "2022", role: "AI Product Engineer", org: "Luminary AI", type: "BOSS FIGHT WON", typeColor: "#9b3a4e", icon: "🤖", desc: "Joined a 12-person AI startup. Built production RAG systems, fine-tuned models, shipped AI features used by 50K users. Survived a Series A crunch. Learned everything about LLM ops.", skills: ["LangChain", "Pinecone", "Fine-tuning", "LLM Ops"] },
+  { year: "2023", role: "Senior AI Generalist", org: "Freelance / Consulting", type: "GUILD MASTER", typeColor: "#6aaa7d", icon: "✦", desc: "Went independent. Built pipelines for law firms, e-commerce brands, and media companies. Revenue hit $280K in year one. Discovered Claude Code — never looked back.", skills: ["Claude API", "Claude Code", "n8n", "Consulting"] },
+  { year: "2024", role: "AI Systems Architect", org: "Stealth Startup + Consulting", type: "LEGENDARY TIER", typeColor: "#c97a00", icon: "⚡", desc: "Architecting AI-native workflows for Series B companies while co-founding a stealth project. Speaking at AI conferences. Mentoring 20+ devs through AI Generalist community.", skills: ["Agent Design", "Multi-LLM", "Claude Code", "Architecture"] },
+  { year: "2025", role: "AI Generalist & Builder", type: "CURRENT QUEST", typeColor: "#d4aabb", icon: "🧙‍♂️", desc: "Building in public. Shipping AI Stylist Agent. Writing about AI workflows. Open to consulting and co-founder conversations.", skills: ["Everything above", "+ Teaching"] }
+];
+
+/* ─── COMPONENTS ─── */
+
+function XPBar({ current, max, level }) {
+  const pct = Math.round(current / max * 100);
+  return (
+    <div style={{ fontFamily: "var(--mono)", fontSize: 11 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4, color: "var(--matcha-light)" }}>
+        <span>LVL {level}</span>
+        <span style={{ color: "var(--text-muted)" }}>{current.toLocaleString()} / {max.toLocaleString()} XP</span>
+      </div>
+      <div style={{ height: 8, background: "rgba(255,255,255,0.08)", borderRadius: 2, overflow: "hidden", border: "1px solid rgba(74,124,89,0.3)" }}>
+        <div style={{
+          height: "100%", width: pct + "%",
+          background: "linear-gradient(90deg, var(--matcha-dark), var(--matcha-light))",
+          boxShadow: "0 0 8px rgba(106,170,125,0.6)",
+          transition: "width 1.2s cubic-bezier(.4,0,.2,1)"
+        }} />
+      </div>
+    </div>
+  );
+}
+
+function StatBar({ label, value, icon }) {
+  return (
+    <div style={{ marginBottom: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4, fontSize: 12, fontFamily: "var(--mono)" }}>
+        <span style={{ color: "var(--text-muted)" }}>{icon} {label}</span>
+        <span style={{ color: "var(--matcha-light)" }}>{value}</span>
+      </div>
+      <div style={{ height: 5, background: "rgba(255,255,255,0.06)", borderRadius: 2, overflow: "hidden" }}>
+        <div style={{
+          height: "100%", width: value + "%",
+          background: "linear-gradient(90deg, var(--matcha-dark), var(--matcha-light))",
+          boxShadow: "0 0 6px rgba(106,170,125,0.5)",
+          transition: "width 1s ease"
+        }} />
+      </div>
+    </div>
+  );
+}
+
+function Tag({ label }) {
+  return (
+    <span style={{
+      padding: "3px 10px",
+      background: "rgba(74,124,89,0.15)",
+      border: "1px solid rgba(74,124,89,0.3)",
+      borderRadius: 3, fontSize: 11,
+      fontFamily: "var(--mono)",
+      color: "var(--matcha-light)"
+    }}>{label}</span>
+  );
+}
+
+function DiffBadge({ diff, color }) {
+  return (
+    <span style={{
+      fontFamily: "var(--pixel)", fontSize: 7, color,
+      border: "1px solid " + color,
+      padding: "3px 6px", borderRadius: 2, letterSpacing: 1,
+      background: color + "15"
+    }}>{diff}</span>
+  );
+}
+
+/* ─── SHARED STYLES ─── */
+const card = {
+  background: "var(--card)",
+  border: "1px solid var(--border)",
+  borderRadius: 6, padding: 20,
+  backdropFilter: "blur(8px)"
+};
+
+const backBtn = {
+  fontFamily: "var(--pixel)", fontSize: 8, letterSpacing: 2,
+  color: "var(--text-muted)", background: "transparent",
+  border: "1px solid var(--border)", padding: "8px 16px",
+  borderRadius: 4, cursor: "pointer", marginBottom: 8,
+  display: "inline-block", transition: "all 0.2s"
+};
+
+/* ─── SCREENS ─── */
+
+function HeroScreen({ onEnter }) {
+  const [tick, setTick] = useState(true);
+  useEffect(() => {
+    const t = setInterval(() => setTick(v => !v), 600);
+    return () => clearInterval(t);
+  }, []);
+
+  return (
+    <div className="screen" style={{
+      minHeight: "100vh", display: "flex", flexDirection: "column",
+      alignItems: "center", justifyContent: "center", padding: 40, position: "relative"
+    }}>
+      {[...Array(30)].map((_, i) =>
+        <div key={i} style={{
+          position: "fixed",
+          left: ((i * 37 + 7) % 100) + "%",
+          top: ((i * 23 + 11) % 100) + "%",
+          width: i % 3 === 0 ? 3 : 2,
+          height: i % 3 === 0 ? 3 : 2,
+          borderRadius: "50%",
+          background: "var(--matcha-muted)",
+          animation: "starTwinkle " + (1.5 + i % 4 * 0.5) + "s ease-in-out " + (i * 0.3 % 2) + "s infinite"
+        }} />
+      )}
+
+      <div style={{ textAlign: "center", maxWidth: 600, position: "relative" }}>
+        <div style={{
+          fontFamily: "var(--pixel)", fontSize: 10, color: "var(--matcha-light)",
+          letterSpacing: 4, marginBottom: 24, animation: "pulse 2s ease infinite"
+        }}>QUEST LOG v2.5 &middot; 2025</div>
+
+        <div style={{
+          fontSize: 90, marginBottom: 12,
+          animation: "float 3s ease-in-out infinite", display: "block"
+        }}>{PLAYER.avatar}</div>
+
+        <h1 style={{
+          fontFamily: "var(--pixel)", fontSize: 22, color: "var(--text)",
+          lineHeight: 1.8, marginBottom: 8,
+          textShadow: "0 0 20px rgba(74,124,89,0.6)"
+        }}>ALEX CHEN</h1>
+
+        <div style={{
+          fontFamily: "var(--pixel)", fontSize: 9, color: "var(--mauve-light)",
+          letterSpacing: 3, marginBottom: 32
+        }}>AI GENERALIST &middot; LVL 27</div>
+
+        <p style={{
+          fontFamily: "var(--body)", fontSize: 16, color: "var(--text-muted)",
+          lineHeight: 1.7, marginBottom: 40, maxWidth: 480, margin: "0 auto 40px"
+        }}>
+          Automation architect. Prompt wizard. Builder of intelligent systems.<br />
+          <span style={{ color: "var(--matcha-light)" }}>n8n, Claude Code, RAG pipelines, multi-agent flows.</span>
+        </p>
+
+        <button onClick={onEnter} style={{
+          fontFamily: "var(--pixel)", fontSize: 11, color: "var(--bg)",
+          background: "var(--matcha-light)", border: "none", padding: "16px 36px",
+          borderRadius: 4, cursor: "pointer",
+          boxShadow: "0 0 20px rgba(106,170,125,0.5), 0 0 40px rgba(106,170,125,0.2)",
+          transition: "all 0.2s", letterSpacing: 2
+        }}
+        onMouseEnter={e => { e.target.style.transform = "scale(1.05)"; e.target.style.boxShadow = "0 0 30px rgba(106,170,125,0.8)"; }}
+        onMouseLeave={e => { e.target.style.transform = "scale(1)"; e.target.style.boxShadow = "0 0 20px rgba(106,170,125,0.5)"; }}>
+          {tick ? "▶  PRESS START" : "▶  PRESS START"}
+        </button>
+
+        <div style={{ marginTop: 24, fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-muted)", opacity: 0.5 }}>
+          click any zone to explore
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WorldMap({ onSelect }) {
+  const [hovered, setHovered] = useState(null);
+  const zones = [
+    { id: "quests", label: "⚔ Quest Log", sub: "7 Projects", x: 18, y: 32, color: "#6b2737", size: 120 },
+    { id: "journey", label: "🏔 Career Map", sub: "6 Years", x: 72, y: 28, color: "#4a7c59", size: 110 },
+    { id: "skills", label: "✦ Skill Tree", sub: "6 Disciplines", x: 15, y: 68, color: "#b08090", size: 100 },
+    { id: "about", label: "📜 Hero Sheet", sub: "Full Profile", x: 74, y: 70, color: "#2d5a3d", size: 105 },
+    { id: "contact", label: "📡 Guild Hall", sub: "Get in Touch", x: 46, y: 80, color: "#9b3a4e", size: 95 }
+  ];
+
+  return (
+    <div className="screen" style={{ minHeight: "100vh", padding: 0, display: "flex", flexDirection: "column" }}>
+      <div style={{
+        padding: "20px 32px", borderBottom: "1px solid var(--border)",
+        display: "flex", alignItems: "center", gap: 20,
+        background: "rgba(14,26,18,0.95)", backdropFilter: "blur(12px)",
+        flexWrap: "wrap"
+      }}>
+        <div style={{ fontSize: 32 }}>{PLAYER.avatar}</div>
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <div style={{ fontFamily: "var(--pixel)", fontSize: 10, color: "var(--matcha-light)", marginBottom: 2 }}>ALEX CHEN &middot; LEVEL {PLAYER.level}</div>
+          <XPBar current={PLAYER.xp} max={PLAYER.xpNext} level={PLAYER.level} />
+        </div>
+        <div className="badges-bar" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {PLAYER.badges.slice(0, 3).map((b, i) =>
+            <span key={i} style={{ fontSize: 12, fontFamily: "var(--mono)", color: "var(--mauve-light)", background: "rgba(176,128,144,0.1)", border: "1px solid rgba(176,128,144,0.3)", padding: "3px 8px", borderRadius: 3 }}>{b}</span>
+          )}
+        </div>
+      </div>
+
+      <div style={{ flex: 1, position: "relative", overflow: "hidden", minHeight: "calc(100vh - 100px)" }}>
+        <div style={{
+          position: "absolute", inset: 0,
+          backgroundImage: "linear-gradient(rgba(74,124,89,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(74,124,89,0.06) 1px, transparent 1px)",
+          backgroundSize: "60px 60px"
+        }} />
+
+        <div style={{
+          position: "absolute", top: 30, left: "50%", transform: "translateX(-50%)",
+          fontFamily: "var(--pixel)", fontSize: 13, color: "var(--text-muted)",
+          letterSpacing: 4, textAlign: "center"
+        }}>ADVENTURE AWAITS</div>
+
+        {zones.map(z =>
+          <button key={z.id} onClick={() => onSelect(z.id)}
+            onMouseEnter={() => setHovered(z.id)}
+            onMouseLeave={() => setHovered(null)}
+            style={{
+              position: "absolute", left: z.x + "%", top: z.y + "%",
+              transform: hovered === z.id ? "translate(-50%, -50%) scale(1.12)" : "translate(-50%, -50%) scale(1)",
+              width: z.size, height: z.size, borderRadius: "50%",
+              background: "radial-gradient(circle, " + z.color + "55 0%, " + z.color + "18 70%)",
+              border: "2px solid " + z.color + "aa",
+              cursor: "pointer", display: "flex", flexDirection: "column",
+              alignItems: "center", justifyContent: "center",
+              transition: "all 0.25s ease",
+              animation: "mapPulse 3s ease-in-out " + (zones.indexOf(z) * 0.4) + "s infinite",
+              boxShadow: hovered === z.id ? "0 0 30px " + z.color + "99" : "0 0 15px " + z.color + "44"
+            }}>
+            <div style={{ fontSize: z.size > 110 ? 26 : 22, marginBottom: 6 }}>{z.label.split(" ")[0]}</div>
+            <div style={{ color: "var(--text)", lineHeight: 1.6, letterSpacing: 1, fontFamily: "monospace", fontSize: 0 }}>
+              {z.label.split(" ").slice(1).join(" ")}
+            </div>
+            <div style={{ fontFamily: "var(--mono)", fontSize: 10, color: "var(--text-muted)", marginTop: 3 }}>{z.sub}</div>
+          </button>
+        )}
+
+        <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
+          <defs>
+            <filter id="starGlow" x="-80%" y="-80%" width="260%" height="260%">
+              <feGaussianBlur stdDeviation="5" result="blur" />
+              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+          </defs>
+          <line x1="50%" y1="52%" x2="18%" y2="32%" stroke="#6b2737" strokeWidth="1.5" strokeDasharray="6,5" opacity="0.6" />
+          <line x1="50%" y1="52%" x2="72%" y2="28%" stroke="#4a7c59" strokeWidth="1.5" strokeDasharray="6,5" opacity="0.6" />
+          <line x1="50%" y1="52%" x2="15%" y2="68%" stroke="#b08090" strokeWidth="1.5" strokeDasharray="6,5" opacity="0.6" />
+          <line x1="50%" y1="52%" x2="74%" y2="70%" stroke="#4a7c59" strokeWidth="1.5" strokeDasharray="6,5" opacity="0.6" />
+          <line x1="50%" y1="52%" x2="46%" y2="80%" stroke="#9b3a4e" strokeWidth="1.5" strokeDasharray="6,5" opacity="0.6" />
+          <text x="50%" y="52%" textAnchor="middle" dominantBaseline="middle" fontSize="28" fill="#ff8fd0" filter="url(#starGlow)" style={{ animation: "starTwinkle 2s ease-in-out infinite" }}>{"★"}</text>
+        </svg>
+
+        {hovered &&
+          <div style={{
+            position: "absolute", bottom: 40, left: "50%", transform: "translateX(-50%)",
+            fontFamily: "var(--pixel)", fontSize: 9, color: "var(--matcha-light)",
+            background: "rgba(14,26,18,0.9)", padding: "8px 20px", borderRadius: 4,
+            border: "1px solid var(--border)"
+          }}>{"▶"} ENTER {zones.find(z => z.id === hovered)?.label.toUpperCase()}</div>
+        }
+      </div>
+    </div>
+  );
+}
+
+function QuestLog({ onBack }) {
+  const [selected, setSelected] = useState(null);
+  const [filter, setFilter] = useState("ALL");
+  const difficulties = ["ALL", "LEGENDARY", "EPIC", "RARE", "UNCOMMON"];
+  const filtered = filter === "ALL" ? QUESTS : QUESTS.filter(q => q.difficulty === filter);
+
+  if (selected) {
+    const q = QUESTS.find(q => q.id === selected);
+    return (
+      <div className="screen" style={{ minHeight: "100vh", padding: 32 }}>
+        <button onClick={() => setSelected(null)} style={backBtn}>{"←"} BACK TO QUESTS</button>
+        <div style={{ maxWidth: 680, margin: "24px auto" }}>
+          <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 20 }}>
+            <span style={{ fontSize: 48 }}>{q.icon}</span>
+            <div>
+              <DiffBadge diff={q.difficulty} color={q.diffColor} />
+              <h2 style={{ fontFamily: "var(--pixel)", fontSize: 16, color: "var(--text)", marginTop: 8, lineHeight: 1.6 }}>{q.title}</h2>
+              <div style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--text-muted)" }}>{q.subtitle}</div>
+            </div>
+          </div>
+
+          <div style={card}>
+            <div style={{ fontFamily: "var(--pixel)", fontSize: 8, color: "var(--matcha-light)", marginBottom: 12, letterSpacing: 2 }}>QUEST DESCRIPTION</div>
+            <p style={{ fontFamily: "var(--body)", fontSize: 15, color: "var(--text)", lineHeight: 1.8 }}>{q.description}</p>
+          </div>
+
+          <div className="detail-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 16 }}>
+            <div style={card}>
+              <div style={{ fontFamily: "var(--pixel)", fontSize: 8, color: "var(--mauve-light)", marginBottom: 12, letterSpacing: 2 }}>REWARDS</div>
+              {q.outcomes.map((o, i) =>
+                <div key={i} style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--text)", marginBottom: 8, display: "flex", gap: 8 }}>
+                  <span style={{ color: "var(--matcha-light)" }}>{"✓"}</span>{o}
+                </div>
+              )}
+            </div>
+            <div style={card}>
+              <div style={{ fontFamily: "var(--pixel)", fontSize: 8, color: "var(--burgundy-light)", marginBottom: 12, letterSpacing: 2 }}>EQUIPMENT</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {q.tags.map((t, i) => <Tag key={i} label={t} />)}
+              </div>
+              <div style={{ marginTop: 16, fontFamily: "var(--mono)", fontSize: 12 }}>
+                <span style={{ color: "var(--text-muted)" }}>XP EARNED: </span>
+                <span style={{ color: "#c97a00" }}>+{q.xp.toLocaleString()}</span>
+              </div>
+              <div style={{ fontFamily: "var(--mono)", fontSize: 12, marginTop: 4 }}>
+                <span style={{ color: "var(--text-muted)" }}>YEAR: </span>
+                <span style={{ color: "var(--text)" }}>{q.year}</span>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 20, display: "flex", gap: 12 }}>
+            <span style={{
+              fontFamily: "var(--pixel)", fontSize: 8, padding: "10px 16px", borderRadius: 4,
+              background: q.status === "COMPLETED" ? "rgba(74,124,89,0.2)" : "rgba(201,122,0,0.2)",
+              border: "1px solid " + (q.status === "COMPLETED" ? "var(--matcha)" : "#c97a00"),
+              color: q.status === "COMPLETED" ? "var(--matcha-light)" : "#c97a00"
+            }}>{q.status === "COMPLETED" ? "✓ QUEST COMPLETE" : "⏳ IN PROGRESS"}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="screen" style={{ minHeight: "100vh", padding: 32 }}>
+      <button onClick={onBack} style={backBtn}>{"←"} WORLD MAP</button>
+      <div style={{ maxWidth: 800, margin: "24px auto" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 28, flexWrap: "wrap", gap: 12 }}>
+          <div>
+            <div style={{ fontFamily: "var(--pixel)", fontSize: 9, color: "var(--text-muted)", marginBottom: 8, letterSpacing: 3 }}>{"⚔"} QUEST LOG</div>
+            <h2 style={{ fontFamily: "var(--pixel)", fontSize: 18, color: "var(--text)" }}>COMPLETED MISSIONS</h2>
+          </div>
+          <div style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--matcha-light)" }}>
+            {QUESTS.filter(q => q.status === "COMPLETED").length} / {QUESTS.length} Complete
+          </div>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, marginBottom: 24, flexWrap: "wrap" }}>
+          {difficulties.map(d =>
+            <button key={d} onClick={() => setFilter(d)} style={{
+              fontFamily: "var(--pixel)", fontSize: 7, letterSpacing: 1,
+              padding: "8px 12px", borderRadius: 3, cursor: "pointer",
+              background: filter === d ? "var(--matcha)" : "transparent",
+              border: "1px solid " + (filter === d ? "var(--matcha)" : "var(--border)"),
+              color: filter === d ? "var(--bg)" : "var(--text-muted)",
+              transition: "all 0.2s"
+            }}>{d}</button>
+          )}
+        </div>
+
+        <div className="quest-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+          {filtered.map(q =>
+            <button key={q.id} onClick={() => setSelected(q.id)}
+              style={{
+                ...card, textAlign: "left", cursor: "pointer",
+                border: "1px solid rgba(74,124,89,0.2)",
+                transition: "all 0.2s", position: "relative", overflow: "hidden"
+              }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor = q.diffColor + "66"; e.currentTarget.style.transform = "translateY(-2px)"; }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor = "rgba(74,124,89,0.2)"; e.currentTarget.style.transform = "translateY(0)"; }}>
+              {q.status === "IN PROGRESS" &&
+                <div style={{
+                  position: "absolute", top: 12, right: 12,
+                  fontFamily: "var(--pixel)", fontSize: 6,
+                  color: "#c97a00", animation: "pulse 1.5s ease infinite"
+                }}>{"●"} ACTIVE</div>
+              }
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
+                <DiffBadge diff={q.difficulty} color={q.diffColor} />
+                <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-muted)" }}>{q.year}</span>
+              </div>
+              <div style={{ fontSize: 32, marginBottom: 8 }}>{q.icon}</div>
+              <div style={{ fontFamily: "var(--pixel)", fontSize: 10, color: "var(--text)", lineHeight: 1.8, marginBottom: 6 }}>{q.title}</div>
+              <div style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-muted)", marginBottom: 12 }}>{q.subtitle}</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 12 }}>
+                {q.tags.slice(0, 3).map((t, i) => <Tag key={i} label={t} />)}
+              </div>
+              <div style={{ fontFamily: "var(--mono)", fontSize: 12, color: "#c97a00" }}>+{q.xp.toLocaleString()} XP {"→"}</div>
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CareerJourney({ onBack }) {
+  const [active, setActive] = useState(null);
+
+  return (
+    <div className="screen" style={{ minHeight: "100vh", padding: 32 }}>
+      <button onClick={onBack} style={backBtn}>{"←"} WORLD MAP</button>
+      <div style={{ maxWidth: 720, margin: "24px auto" }}>
+        <div style={{ marginBottom: 32 }}>
+          <div style={{ fontFamily: "var(--pixel)", fontSize: 9, color: "var(--text-muted)", marginBottom: 8, letterSpacing: 3 }}>{"🏔"} CAREER MAP</div>
+          <h2 style={{ fontFamily: "var(--pixel)", fontSize: 18, color: "var(--text)" }}>THE JOURNEY</h2>
+        </div>
+
+        <div style={{ position: "relative" }}>
+          <div style={{
+            position: "absolute", left: 24, top: 20, bottom: 20, width: 2,
+            background: "linear-gradient(to bottom, var(--matcha-dark), var(--matcha-light), var(--mauve), var(--burgundy))",
+            borderRadius: 1
+          }} />
+
+          {CAREER.map((c, i) =>
+            <div key={i} onClick={() => setActive(active === i ? null : i)}
+              style={{ display: "flex", gap: 24, marginBottom: 8, cursor: "pointer", position: "relative" }}>
+              <div style={{ width: 50, display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0, paddingTop: 16 }}>
+                <div style={{
+                  width: 28, height: 28, borderRadius: "50%",
+                  background: active === i ? c.typeColor : "var(--bg2)",
+                  border: "2px solid " + c.typeColor,
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  fontSize: 13, transition: "all 0.2s",
+                  boxShadow: active === i ? "0 0 14px " + c.typeColor + "80" : "none",
+                  zIndex: 1
+                }}>{c.icon}</div>
+              </div>
+
+              <div style={{
+                ...card, flex: 1, marginBottom: 8,
+                borderColor: active === i ? c.typeColor + "44" : "rgba(74,124,89,0.15)",
+                transition: "all 0.25s"
+              }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
+                  <div>
+                    <span style={{
+                      fontFamily: "var(--pixel)", fontSize: 6, color: c.typeColor,
+                      border: "1px solid " + c.typeColor, padding: "2px 6px",
+                      borderRadius: 2, letterSpacing: 1, background: c.typeColor + "15"
+                    }}>{c.type}</span>
+                    <div style={{ fontFamily: "var(--pixel)", fontSize: 11, color: "var(--text)", marginTop: 8, lineHeight: 1.7 }}>{c.role}</div>
+                    {c.org && <div style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>{c.org}</div>}
+                  </div>
+                  <div style={{ fontFamily: "var(--pixel)", fontSize: 12, color: "var(--matcha-light)", flexShrink: 0 }}>{c.year}</div>
+                </div>
+
+                {active === i &&
+                  <div style={{ borderTop: "1px solid var(--border)", paddingTop: 12, marginTop: 8, animation: "fadeIn 0.25s ease" }}>
+                    <p style={{ fontFamily: "var(--body)", fontSize: 14, color: "var(--text)", lineHeight: 1.8, marginBottom: 12 }}>{c.desc}</p>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {c.skills.map((s, j) => <Tag key={j} label={s} />)}
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SkillTree({ onBack }) {
+  const toolBadges = [
+    { name: "n8n", icon: "🔗", level: "MASTER" },
+    { name: "Claude API", icon: "🤖", level: "MASTER" },
+    { name: "Claude Code", icon: "⌨", level: "EXPERT" },
+    { name: "LangChain", icon: "🔗", level: "EXPERT" },
+    { name: "Pinecone", icon: "📌", level: "PROFICIENT" },
+    { name: "GitHub Actions", icon: "⚙", level: "EXPERT" },
+    { name: "Next.js", icon: "▲", level: "PROFICIENT" },
+    { name: "Python", icon: "🐍", level: "EXPERT" },
+    { name: "OpenAI API", icon: "✦", level: "MASTER" },
+    { name: "Make.com", icon: "⚡", level: "EXPERT" },
+    { name: "Airtable", icon: "📊", level: "PROFICIENT" },
+    { name: "Replicate", icon: "🎨", level: "PROFICIENT" }
+  ];
+  const levelColors = { MASTER: "#c97a00", EXPERT: "var(--matcha-light)", PROFICIENT: "var(--mauve-light)" };
+
+  return (
+    <div className="screen" style={{ minHeight: "100vh", padding: 32 }}>
+      <button onClick={onBack} style={backBtn}>{"←"} WORLD MAP</button>
+      <div style={{ maxWidth: 700, margin: "24px auto" }}>
+        <div style={{ marginBottom: 32 }}>
+          <div style={{ fontFamily: "var(--pixel)", fontSize: 9, color: "var(--text-muted)", marginBottom: 8, letterSpacing: 3 }}>{"✦"} SKILL TREE</div>
+          <h2 style={{ fontFamily: "var(--pixel)", fontSize: 18, color: "var(--text)" }}>ATTRIBUTES</h2>
+        </div>
+
+        <div style={card}>
+          <div style={{ fontFamily: "var(--pixel)", fontSize: 8, color: "var(--matcha-light)", marginBottom: 16, letterSpacing: 2 }}>CORE STATS</div>
+          {PLAYER.stats.map((s, i) => <StatBar key={i} label={s.label} value={s.value} icon={s.icon} />)}
+        </div>
+
+        <div style={{ ...card, marginTop: 20 }}>
+          <div style={{ fontFamily: "var(--pixel)", fontSize: 8, color: "var(--mauve-light)", marginBottom: 16, letterSpacing: 2 }}>EQUIPPED TOOLS</div>
+          <div className="tools-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+            {toolBadges.map((t, i) =>
+              <div key={i} style={{
+                padding: "10px 12px", background: "rgba(255,255,255,0.03)",
+                border: "1px solid rgba(255,255,255,0.06)", borderRadius: 4,
+                display: "flex", alignItems: "center", gap: 8, transition: "all 0.2s"
+              }}
+              onMouseEnter={e => { e.currentTarget.style.background = "rgba(74,124,89,0.1)"; e.currentTarget.style.borderColor = "rgba(74,124,89,0.3)"; }}
+              onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,255,255,0.03)"; e.currentTarget.style.borderColor = "rgba(255,255,255,0.06)"; }}>
+                <span style={{ fontSize: 18 }}>{t.icon}</span>
+                <div>
+                  <div style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--text)" }}>{t.name}</div>
+                  <div style={{ fontFamily: "var(--pixel)", fontSize: 6, color: levelColors[t.level], letterSpacing: 1 }}>{t.level}</div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div style={{ ...card, marginTop: 20 }}>
+          <div style={{ fontFamily: "var(--pixel)", fontSize: 8, color: "var(--burgundy-light)", marginBottom: 16, letterSpacing: 2 }}>ACHIEVEMENTS</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+            {PLAYER.badges.map((b, i) =>
+              <span key={i} style={{
+                fontFamily: "var(--mono)", fontSize: 12, color: "var(--mauve-light)",
+                background: "rgba(176,128,144,0.08)", border: "1px solid rgba(176,128,144,0.25)",
+                padding: "8px 14px", borderRadius: 4
+              }}>{b}</span>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HeroSheet({ onBack }) {
+  return (
+    <div className="screen" style={{ minHeight: "100vh", padding: 32 }}>
+      <button onClick={onBack} style={backBtn}>{"←"} WORLD MAP</button>
+      <div style={{ maxWidth: 680, margin: "24px auto" }}>
+        <div style={{ marginBottom: 32 }}>
+          <div style={{ fontFamily: "var(--pixel)", fontSize: 9, color: "var(--text-muted)", marginBottom: 8, letterSpacing: 3 }}>{"📜"} HERO SHEET</div>
+          <h2 style={{ fontFamily: "var(--pixel)", fontSize: 18, color: "var(--text)" }}>FULL PROFILE</h2>
+        </div>
+
+        <div style={{
+          ...card,
+          background: "linear-gradient(135deg, rgba(74,124,89,0.12) 0%, rgba(107,39,55,0.08) 100%)",
+          border: "1px solid rgba(74,124,89,0.3)", marginBottom: 20,
+          display: "flex", gap: 24, alignItems: "flex-start"
+        }} className="hero-card-inner">
+          <div style={{ fontSize: 72, lineHeight: 1, animation: "float 3s ease-in-out infinite", flexShrink: 0 }}>{PLAYER.avatar}</div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontFamily: "var(--pixel)", fontSize: 7, color: "var(--mauve-light)", letterSpacing: 3, marginBottom: 6 }}>CLASS: {PLAYER.class.toUpperCase()}</div>
+            <h3 style={{ fontFamily: "var(--pixel)", fontSize: 16, color: "var(--text)", lineHeight: 1.6, marginBottom: 4 }}>{PLAYER.name}</h3>
+            <div style={{ fontFamily: "var(--mono)", fontSize: 13, color: "var(--matcha-light)", marginBottom: 12 }}>{PLAYER.title}</div>
+            <div style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--text-muted)", marginBottom: 16 }}>{"📍"} {PLAYER.location}</div>
+            <XPBar current={PLAYER.xp} max={PLAYER.xpNext} level={PLAYER.level} />
+          </div>
+        </div>
+
+        <div style={card}>
+          <div style={{ fontFamily: "var(--pixel)", fontSize: 8, color: "var(--matcha-light)", marginBottom: 12, letterSpacing: 2 }}>LORE</div>
+          <p style={{ fontFamily: "var(--body)", fontSize: 15, color: "var(--text)", lineHeight: 1.8 }}>{PLAYER.bio}</p>
+        </div>
+
+        <div className="summary-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 16 }}>
+          <div style={card}>
+            <div style={{ fontFamily: "var(--pixel)", fontSize: 8, color: "var(--burgundy-light)", marginBottom: 12, letterSpacing: 2 }}>TOTAL XP</div>
+            <div style={{ fontFamily: "var(--pixel)", fontSize: 22, color: "#c97a00" }}>
+              {QUESTS.reduce((s, q) => s + q.xp, 0).toLocaleString()}
+            </div>
+            <div style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}>across {QUESTS.length} quests</div>
+          </div>
+          <div style={card}>
+            <div style={{ fontFamily: "var(--pixel)", fontSize: 8, color: "var(--mauve-light)", marginBottom: 12, letterSpacing: 2 }}>YEARS ACTIVE</div>
+            <div style={{ fontFamily: "var(--pixel)", fontSize: 22, color: "var(--matcha-light)" }}>6</div>
+            <div style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}>2019 {"→"} 2025</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GuildHall({ onBack }) {
+  const [sent, setSent] = useState(false);
+  const [form, setForm] = useState({ name: "", email: "", message: "" });
+
+  return (
+    <div className="screen" style={{ minHeight: "100vh", padding: 32 }}>
+      <button onClick={onBack} style={backBtn}>{"←"} WORLD MAP</button>
+      <div style={{ maxWidth: 560, margin: "24px auto" }}>
+        <div style={{ marginBottom: 32 }}>
+          <div style={{ fontFamily: "var(--pixel)", fontSize: 9, color: "var(--text-muted)", marginBottom: 8, letterSpacing: 3 }}>{"📡"} GUILD HALL</div>
+          <h2 style={{ fontFamily: "var(--pixel)", fontSize: 18, color: "var(--text)" }}>SEND A RAVEN</h2>
+        </div>
+
+        <div style={{ ...card, marginBottom: 20 }}>
+          <div style={{ fontFamily: "var(--pixel)", fontSize: 8, color: "var(--matcha-light)", marginBottom: 14, letterSpacing: 2 }}>FIND ME AT</div>
+          {[
+            { icon: "🐙", label: "GitHub", handle: "@alexchen-ai" },
+            { icon: "🐦", label: "X / Twitter", handle: "@alexchen_builds" },
+            { icon: "💼", label: "LinkedIn", handle: "Alex Chen" },
+            { icon: "✉️", label: "Email", handle: "hello@alexchen.ai" }
+          ].map((s, i) =>
+            <div key={i} style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 0", borderBottom: i < 3 ? "1px solid var(--border)" : "none" }}>
+              <span style={{ fontSize: 20 }}>{s.icon}</span>
+              <div>
+                <div style={{ fontFamily: "var(--pixel)", fontSize: 8, color: "var(--text-muted)", letterSpacing: 1 }}>{s.label}</div>
+                <div style={{ fontFamily: "var(--mono)", fontSize: 13, color: "var(--text)", marginTop: 2 }}>{s.handle}</div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {sent ?
+          <div style={{ ...card, textAlign: "center", padding: 40 }}>
+            <div style={{ fontSize: 48, marginBottom: 16 }}>{"✅"}</div>
+            <div style={{ fontFamily: "var(--pixel)", fontSize: 12, color: "var(--matcha-light)", lineHeight: 2 }}>RAVEN SENT!</div>
+            <div style={{ fontFamily: "var(--mono)", fontSize: 13, color: "var(--text-muted)", marginTop: 8 }}>I'll respond within 24 hours.</div>
+          </div>
+          :
+          <div style={card}>
+            <div style={{ fontFamily: "var(--pixel)", fontSize: 8, color: "var(--mauve-light)", marginBottom: 16, letterSpacing: 2 }}>COMPOSE MESSAGE</div>
+            {["name", "email"].map(field =>
+              <div key={field} style={{ marginBottom: 14 }}>
+                <label style={{ fontFamily: "var(--pixel)", fontSize: 7, color: "var(--text-muted)", letterSpacing: 1, display: "block", marginBottom: 6 }}>{field.toUpperCase()}</label>
+                <input type={field === "email" ? "email" : "text"} value={form[field]}
+                  onChange={e => setForm(f => ({ ...f, [field]: e.target.value }))}
+                  style={{
+                    width: "100%", padding: "10px 14px",
+                    background: "rgba(255,255,255,0.04)",
+                    border: "1px solid var(--border)", borderRadius: 4,
+                    color: "var(--text)", fontFamily: "var(--mono)", fontSize: 13, outline: "none"
+                  }} />
+              </div>
+            )}
+            <div style={{ marginBottom: 20 }}>
+              <label style={{ fontFamily: "var(--pixel)", fontSize: 7, color: "var(--text-muted)", letterSpacing: 1, display: "block", marginBottom: 6 }}>MESSAGE</label>
+              <textarea rows={4} value={form.message}
+                onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
+                style={{
+                  width: "100%", padding: "10px 14px",
+                  background: "rgba(255,255,255,0.04)",
+                  border: "1px solid var(--border)", borderRadius: 4,
+                  color: "var(--text)", fontFamily: "var(--mono)", fontSize: 13,
+                  resize: "vertical", outline: "none"
+                }} />
+            </div>
+            <button onClick={() => setSent(true)} style={{
+              fontFamily: "var(--pixel)", fontSize: 9, color: "var(--bg)",
+              background: "var(--matcha-light)", border: "none", padding: "12px 28px",
+              borderRadius: 4, cursor: "pointer", letterSpacing: 2, transition: "all 0.2s"
+            }}
+            onMouseEnter={e => e.target.style.opacity = "0.85"}
+            onMouseLeave={e => e.target.style.opacity = "1"}>
+              SEND RAVEN {"→"}
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  );
+}
+
+/* ─── ROOT APP ─── */
+function App() {
+  const [screen, setScreen] = useState("hero");
+  const navigate = id => setScreen(id);
+  const goHome = () => setScreen("world");
+
+  return (
+    <div>
+      {screen === "hero" && <HeroScreen onEnter={() => setScreen("world")} />}
+      {screen === "world" && <WorldMap onSelect={navigate} />}
+      {screen === "quests" && <QuestLog onBack={goHome} />}
+      {screen === "journey" && <CareerJourney onBack={goHome} />}
+      {screen === "skills" && <SkillTree onBack={goHome} />}
+      {screen === "about" && <HeroSheet onBack={goHome} />}
+      {screen === "contact" && <GuildHall onBack={goHome} />}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
